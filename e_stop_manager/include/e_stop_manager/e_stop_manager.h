@@ -31,6 +31,8 @@ private:
   void createTrackedSubscription( const std::string &name, const rclcpp::QoS &qos );
   void handleTrackedUpdate( const std::string &name, bool value );
   void checkTrackedPublishers();
+  void restoreManagedStates();
+  void persistManagedStates();
 
   void setEStopServiceCB( std::shared_ptr<e_stop_manager_msgs::srv::SetEStop::Request> request,
                           std::shared_ptr<e_stop_manager_msgs::srv::SetEStop::Response> response );

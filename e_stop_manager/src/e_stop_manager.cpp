@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cctype>
 #include <chrono>
+#include <filesystem>
+#include <fstream>
 #include <functional>
 #include <set>
 #include <stdexcept>
@@ -71,6 +73,7 @@ EStopManager::EStopManager( const rclcpp::NodeOptions &options ) : node_( std::m
   set_e_stop_service_ = node_->create_service<e_stop_manager_msgs::srv::SetEStop>(
       "~/set_e_stop", std::bind( &EStopManager::setEStopServiceCB, this, std::placeholders::_1, std::placeholders::_2 ) );
 
+  restoreManagedStates();
   publishEStops();
   if ( params_.publisher_grace_ms > 0 ) {
     publisher_check_timer_ = node_->create_wall_timer( PUBLISHER_CHECK_PERIOD, [this] { checkTrackedPublishers(); } );
@@ -171,8 +174,56 @@ void EStopManager::setEStopServiceCB( const std::shared_ptr<e_stop_manager_msgs:
   RCLCPP_INFO( node_->get_logger(), "Managed e-stop '%s' set to %s via service.", request->name.c_str(),
                request->value ? "activated" : "deactivated" );
 
+  persistManagedStates();
   publishEStops();
   response->result = e_stop_manager_msgs::srv::SetEStop_Response::SUCCESS;
+}
+
+void EStopManager::restoreManagedStates()
+{
+  const auto &path = params_.managed_state_file;
+  if ( path.empty() || !std::filesystem::exists( path ) ) {
+    return;
+  }
+  std::ifstream file( path );
+  std::string name;
+  bool value = false;
+  while ( file >> name >> value ) {
+    if ( managed_publishers_.count( name ) != 0 ) {
+      e_stop_state_[name] = value;
+    }
+  }
+  if ( file.eof() ) {
+    RCLCPP_INFO( node_->get_logger(), "Restored the managed e-stop states from '%s'.", path.c_str() );
+    return;
+  }
+  RCLCPP_ERROR( node_->get_logger(), "Cannot read the managed e-stop states from '%s', engaging all managed e-stops.", path.c_str() );
+  for ( const auto &[managed_name, publisher] : managed_publishers_ ) { e_stop_state_[managed_name] = true; }
+}
+
+void EStopManager::persistManagedStates()
+{
+  const auto &path = params_.managed_state_file;
+  if ( path.empty() ) {
+    return;
+  }
+  // Renamed into place, so a crash while writing leaves the previous state
+  const std::string temporary_path = path + ".tmp";
+  {
+    std::ofstream file( temporary_path, std::ios::trunc );
+    for ( const auto &[name, publisher] : managed_publishers_ ) { file << name << ' ' << e_stop_state_.at( name ) << '\n'; }
+    file.flush();
+    if ( !file ) {
+      RCLCPP_ERROR( node_->get_logger(), "Cannot write the managed e-stop states to '%s', a restart will lose them.", temporary_path.c_str() );
+      return;
+    }
+  }
+  std::error_code error;
+  std::filesystem::rename( temporary_path, path, error );
+  if ( error ) {
+    RCLCPP_ERROR( node_->get_logger(), "Cannot replace '%s': %s. A restart will lose the managed e-stop states.", path.c_str(),
+                  error.message().c_str() );
+  }
 }
 
 std::string EStopManager::sanitizeTopicName( const std::string &name )
