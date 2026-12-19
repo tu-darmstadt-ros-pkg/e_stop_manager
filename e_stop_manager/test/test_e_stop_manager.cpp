@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <gtest/gtest.h>
 #include <map>
@@ -104,7 +105,7 @@ struct MsgContainer {
 private:
   mutable std::mutex mutex_;
   MessageSharedPtr msg_;
-  bool msg_received_;
+  std::atomic<bool> msg_received_;
   std::string topic_name_;
   typename rclcpp::Subscription<MsgType>::SharedPtr subscriber_;
 };
@@ -286,13 +287,12 @@ protected:
 
   void TearDown() override
   {
-    test_client_.reset();
     executor_->cancel();
-    std::this_thread::sleep_for( std::chrono::milliseconds( 100 ) );
     if ( executor_thread_.joinable() ) {
       executor_thread_.join();
     }
     executor_.reset();
+    test_client_.reset();
   }
 
   std::shared_ptr<TestClient> test_client_;
