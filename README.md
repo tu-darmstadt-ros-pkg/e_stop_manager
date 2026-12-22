@@ -110,9 +110,10 @@ All aggregated groups are derived from the `aggregated_topic` values in `e_stop_
 
 ### **Optional parameters**
 
-| Parameter            | Type | Default | Meaning |
-| -------------------- | ---- | ------- | ------- |
-| `publisher_grace_ms` | int  | `0`     | Publisher grace for tracked sources, see below. `0` disables it, other values must be at least 100. |
+| Parameter            | Type   | Default | Meaning |
+| -------------------- | ------ | ------- | ------- |
+| `publisher_grace_ms` | int    | `0`     | Publisher grace for tracked sources, see below. `0` disables it, other values must be at least 100. |
+| `managed_state_file` | string | `""`    | File that keeps the managed e-stop states across a restart of the node, see below. Empty disables it. |
 
 #### **Publisher grace**
 
@@ -123,6 +124,14 @@ With `publisher_grace_ms` set, a tracked source that had a publisher or a messag
 * The grace keeps a latched message that arrives before its publisher is counted.
 * The source stays released while any publisher on its topic remains.
 * A crashed publisher counts as gone only once the middleware drops it, which on Cyclone DDS takes its lease duration (10 s by default) on top of the grace.
+
+#### **Managed state file**
+
+With `managed_state_file` set, every change of a managed source is written to the file and read back when the node starts. A respawned node therefore keeps an e-stop that an operator engaged through `~/set_e_stop`.
+
+* Put the file on a tmpfs such as `/tmp`, so a reboot starts with the `initial_value`s again.
+* Entries for sources that are no longer configured are ignored, missing ones keep their `initial_value`.
+* A file that exists but cannot be read engages all managed sources.
 
 ---
 
