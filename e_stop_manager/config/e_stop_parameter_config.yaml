@@ -4,6 +4,11 @@ e_stop_manager_config:
     default_value: 0
     read_only: true
     description: "A tracked source that had a publisher counts as triggered once it has had no publisher for this long since its last message or last counted publisher. 0 disables this, else at least 100."
+  managed_state_file:
+    type: string
+    default_value: ""
+    read_only: true
+    description: "File that keeps the managed e-stop states across a restart of this node. Put it on a tmpfs such as /tmp, so a reboot starts with the initial values. Empty disables it. An existing file that cannot be read engages all managed e-stops."
   e_stop_names:
     type: string_array
     read_only: true

@@ -60,6 +60,12 @@ if(BUILD_TESTING)
                                test/test_e_stop_publisher_grace.cpp)
   target_link_libraries(${PROJECT_NAME}_publisher_grace_test ${PROJECT_NAME}
                         rclcpp::rclcpp ${std_msgs_TARGETS})
+
+  ament_add_ros_isolated_gtest(${PROJECT_NAME}_persistence_test
+                               test/test_e_stop_persistence.cpp)
+  target_link_libraries(
+    ${PROJECT_NAME}_persistence_test ${PROJECT_NAME} rclcpp::rclcpp
+    ${std_msgs_TARGETS} ${e_stop_manager_msgs_TARGETS})
 endif()
 
 # ------------------------------------------------------------------------------
